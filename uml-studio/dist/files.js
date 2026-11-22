@@ -4,6 +4,51 @@ const FileActions = (() => {
   const { svg } = SvgElements;
   const { validate } = DiagramModel;
   const $ = id => document.getElementById(id);
+  const pngSignature = [137,80,78,71,13,10,26,10];
+  const encoder = new TextEncoder();
+  const diagramHeader = encoder.encode('DrawDiagrams\0\0\0\0\0');
+
+  function crc32(bytes) {
+    let crc=0xffffffff;
+    for(const byte of bytes) {
+      crc^=byte;
+      for(let bit=0;bit<8;bit++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+    }
+    return (crc^0xffffffff)>>>0;
+  }
+
+  function diagramChunk(json) {
+    const payload=encoder.encode(json);
+    const length=diagramHeader.length+payload.length;
+    const chunk=new Uint8Array(12+length);
+    const view=new DataView(chunk.buffer);
+    view.setUint32(0,length);
+    chunk.set(encoder.encode('iTXt'),4);
+    chunk.set(diagramHeader,8);
+    chunk.set(payload,8+diagramHeader.length);
+    view.setUint32(8+length,crc32(chunk.subarray(4,8+length)));
+    return chunk;
+  }
+
+  function readPngDiagram(bytes) {
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    for(let offset=8;offset+12<=bytes.length;) {
+      const length=view.getUint32(offset);
+      const end=offset+8+length;
+      if(end+4>bytes.length) throw Error('Invalid PNG chunk');
+      const type=view.getUint32(offset+4);
+      if(type===0x49454e44) break; // IEND
+      const start=offset+8;
+      if(type===0x69545874 && length>=diagramHeader.length && // iTXt
+        diagramHeader.every((byte,index)=>bytes[start+index]===byte)) {
+        if(crc32(bytes.subarray(offset+4,end))!==view.getUint32(end)) throw Error('Invalid diagram checksum');
+        const json=new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(start+diagramHeader.length,end));
+        return validate(JSON.parse(json));
+      }
+      offset=end+4;
+    }
+    return null;
+  }
 
   function download(blob,extension,title) {
     const url=URL.createObjectURL(blob);
@@ -20,7 +65,9 @@ const FileActions = (() => {
     out.querySelectorAll('[data-hit]').forEach(el=>el.remove());
     return {w,h,blob:new Blob([new XMLSerializer().serializeToString(out)],{type:'image/svg+xml;charset=utf-8'})};
   }
-  async function png({w,h,blob},title) {
+  async function png({w,h,blob},model) {
+    const json=JSON.stringify(model);
+    const {title}=model;
     const url=URL.createObjectURL(blob);
     try {
       const img=new Image();
@@ -31,10 +78,11 @@ const FileActions = (() => {
       target.width=Math.max(1,Math.round(w*scale));
       target.height=Math.max(1,Math.round(h*scale));
       target.getContext('2d').drawImage(img,0,0,target.width,target.height);
-      target.toBlob(result=>{
-        if(result) download(result,'png',title);
-        else alert('Could not export this diagram as PNG.');
-      });
+      const result=await new Promise(resolve=>target.toBlob(resolve,'image/png'));
+      if(!result) throw Error('Could not encode PNG');
+      // The canvas encoder writes a final, empty IEND chunk.
+      const end=result.size-12;
+      download(new Blob([result.slice(0,end),diagramChunk(json),result.slice(end)],{type:'image/png'}),'png',title);
     } catch {alert('Could not export this diagram as PNG.');}
     finally {URL.revokeObjectURL(url);}
   }
@@ -44,7 +92,7 @@ const FileActions = (() => {
   function bindFileActions({getModel,diagram,bounds,openDiagram}) {
     const createImage=()=>imageData(getModel().title,diagram(),bounds());
     $('svgExport').onclick=exitMenu(()=>download(createImage().blob,'svg',getModel().title));
-    $('pngExport').onclick=exitMenu(()=>png(createImage(),getModel().title));
+    $('pngExport').onclick=exitMenu(()=>png(createImage(),getModel()));
     $('jsonExport').onclick=exitMenu(()=>{
       const model=getModel();
       download(new Blob([JSON.stringify(model,null,2)],{type:'application/json'}),'json',model.title);
@@ -56,10 +104,18 @@ const FileActions = (() => {
       if(!file) return;
       let diagram;
       try {
-        const contents=(await file.text()).replace(/^\uFEFF/,'');
-        diagram=validate(JSON.parse(contents));
+        const bytes=new Uint8Array(await file.arrayBuffer());
+        if(pngSignature.every((byte,index)=>bytes[index]===byte)) {
+          diagram=readPngDiagram(bytes);
+          if(!diagram) {
+            alert('This PNG has no editable diagram data. Open the original JSON file or a PNG exported with editable data from DrawDiagrams.');
+            return;
+          }
+        } else {
+          diagram=validate(JSON.parse(new TextDecoder().decode(bytes)));
+        }
       } catch {
-        alert('Choose an editable JSON file saved from DrawDiagrams.');
+        alert('Could not open the diagram. Choose a valid DrawDiagrams PNG or JSON file.');
         return;
       }
       openDiagram(diagram);
