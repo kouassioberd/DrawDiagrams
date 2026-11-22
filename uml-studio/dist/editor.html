@@ -1,0 +1,100 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="Draw and export UML diagrams in Notation Studio.">
+    <title>Editor ? Notation Studio</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="model.js" defer></script>
+    <script src="svg.js" defer></script>
+    <script src="shapes.js" defer></script>
+    <script src="connectors.js" defer></script>
+    <script src="files.js" defer></script>
+    <script src="draft.js" defer></script>
+    <script src="app.js" defer></script>
+</head>
+<body>
+<header>
+    <a class="brand" href="index.html" aria-label="Notation Studio home">
+        <span class="logo" aria-hidden="true">◈</span>
+        <span class="brand-name">Notation Studio</span>
+    </a>
+    <div class="document">
+        <label for="title">Diagram name</label>
+        <input id="title" aria-label="Diagram title" maxlength="100">
+    </div>
+    <span id="saved" role="status"></span>
+    <button id="import" type="button" title="Open an editable diagram JSON file">Open file</button>
+    <details id="exportMenu">
+    <summary>Export</summary>
+    <div class="menu">
+        <button id="svgExport">Download SVG</button>
+        <button id="pngExport">Download PNG</button>
+        <button id="jsonExport">Save editable JSON</button>
+    </div>
+    </details>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<main>
+    <aside class="library">
+        <div class="side-head">
+            <h1>Shape library</h1>
+        </div>
+        <input id="search" type="search" placeholder="Find a shape…" aria-label="Find a shape">
+        <label class="sr" for="family">Shape family</label>
+        <select id="family"></select>
+        <div id="shapes"></div>
+        <div class="library-foot">
+            <button id="templates">▤ &nbsp; Templates</button>
+            <button id="new">＋ &nbsp; New diagram</button>
+        </div>
+    </aside>
+    <section class="work" aria-label="Diagram editor">
+        <nav class="toolbar" aria-label="Canvas tools">
+            <button data-tool="select" title="Select (V)" aria-label="Select"><b aria-hidden="true">↖ </b><span>Select</span></button>
+            <button data-tool="pan" title="Pan (H)" aria-label="Pan"><b aria-hidden="true">✥ </b><span>Pan</span></button>
+            <button data-tool="connect" title="Connect (C)" aria-label="Connect"><b aria-hidden="true">⤴ </b><span>Connect</span></button><i></i>
+            <button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+            <button id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button><span id="hint"></span>
+        </nav>
+        <div id="stage">
+            <svg id="canvas" aria-label="Diagram canvas"><g id="scene"></g></svg>
+            <div id="emptyCanvas" class="empty-canvas" hidden><strong>Your canvas is empty</strong><span>Add a shape from the library to start drawing.</span></div>
+        </div>
+        <footer>
+            <span id="count"></span>
+            <div class="zoom">
+                <button id="less" aria-label="Zoom out">−</button>
+                <span id="zoom">100%</span>
+                <button id="more" aria-label="Zoom in">+</button>
+                <button id="fit">Fit</button>
+            </div>
+        </footer>
+    </section>
+    <aside class="inspector">
+        <div class="side-head">
+            <h2>Inspector</h2>
+            <span id="kind">CANVAS</span>
+        </div>
+        <div id="properties"></div>
+        <div class="shortcuts">
+            <h3>Keyboard shortcuts</h3>
+            <div>Select <kbd>V</kbd></div>
+            <div>Pan <kbd>H</kbd></div>
+            <div>Connect <kbd>C</kbd></div>
+            <div>Delete selection <kbd>Del</kbd></div>
+        </div>
+    </aside>
+</main>
+<dialog id="dialog">
+    <form method="dialog">
+        <div class="side-head">
+            <h2 id="dialogTitle"></h2>
+            <button aria-label="Close">×</button>
+        </div>
+    </form>
+    <div id="choices"></div>
+</dialog>
+</body>
+</html>
