@@ -1,6 +1,6 @@
-﻿# DrawDiagrams · Notation Studio
+# DrawDiagrams
 
-Notation Studio is a browser-based UML editor. Start with a blank canvas or one of 14 editable templates, including class, sequence, activity, use case, component, and deployment diagrams.
+DrawDiagrams is a browser-based UML editor. Start with a blank canvas or one of 14 editable templates, including class, sequence, activity, use case, component, and deployment diagrams.
 
 ## Run locally
 
