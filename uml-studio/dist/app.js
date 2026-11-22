@@ -10,9 +10,17 @@ const scene = $('scene');
 const draft = DiagramDraft.create($('saved'));
 let model = draft.restore() ?? example('Class');
 let selected = null, pending = null, drag = null, tool = 'select';
+let selection = new Set();
 let view = {x:0,y:0,z:1};
 const past = [], future = [];
 let copied = null;
+const groups = () => model.groups ?? [];
+const unit = nodeId => groups().find(group=>group.includes(nodeId)) ?? [nodeId];
+function select(nodeIds=[], edgeId=null) {
+  selection=new Set(nodeIds);
+  selected=selection.size===1 ? nodeIds[0] : edgeId;
+}
+const internalEdges = () => model.edges.filter(e=>selection.has(e.from)&&selection.has(e.to));
 function save() {
   draft.save(model);
 }
@@ -38,7 +46,8 @@ function history(source,destination) {
   if (!source.length) return;
   destination.push(JSON.stringify(model));
   model=JSON.parse(source.pop());
-  selected=pending=null;
+  pending=null;
+  select();
   save();
   render();
 }
@@ -58,9 +67,15 @@ function diagram() {
 function paint() {
   scene.setAttribute('transform','translate('+view.x+' '+view.y+') scale('+view.z+')');
   scene.replaceChildren(diagram());
-  for(const n of model.nodes.filter(n=>n.id===selected||n.id===pending?.id)) {
+  for(const n of model.nodes.filter(n=>selection.has(n.id)||n.id===pending?.id)) {
     scene.append(svg('rect',{x:n.x-4,y:n.y-4,width:n.w+8,height:n.h+8,rx:5,fill:'none',stroke:'#6338d1','stroke-width':1.6,'stroke-dasharray':'5 3','pointer-events':'none'}));
     if(n.id===selected&&tool==='select') scene.append(svg('rect',{x:n.x+n.w,y:n.y+n.h,width:9,height:9,fill:'#fff',stroke:'#6338d1','data-resize':n.id,cursor:'nwse-resize'}));
+  }
+  if(selection.size>1) {
+    const edges=new Set(internalEdges().map(e=>e.id));
+    for(const hit of scene.querySelectorAll('[data-edge] [data-hit]')) {
+      if(edges.has(hit.closest('[data-edge]').dataset.edge)) hit.setAttribute('stroke','#6338d135');
+    }
   }
   const activeEdge=[...scene.querySelectorAll('[data-edge]')].find(e=>e.dataset.edge===selected);
   if(activeEdge) {
@@ -138,7 +153,7 @@ function inspector() {
   box.replaceChildren();
   const n=model.nodes.find(n=>n.id===selected);
   const e=model.edges.find(e=>e.id===selected);
-  $('kind').textContent=n?labels[n.type]:e?'Connector':'Canvas';
+  $('kind').textContent=n?labels[n.type]:e?'Connector':selection.size>1?selection.size+' shapes':'Canvas';
   if(n) {
     const bind=(label,key,type)=>field(label,key,n[key],value=>n[key]=value,type);
     const hasLabel=!['initial','final','fork','activation','port','occurrence'].includes(n.type);
@@ -150,7 +165,7 @@ function inspector() {
     grid.append(bind('Width','w','number'),bind('Height','h','number'));
     if(n.type!=='text') grid.append(bind('Fill','fill','color'),bind('Line','stroke','color'));
     if(hasLabel) grid.append(field('Text color','textColor',n.textColor??palette.textColor,value=>n.textColor=value,'color'));
-    box.append(grid,button('Duplicate',()=>duplicate(n)),button('Delete',remove));
+    box.append(grid,button('Duplicate',()=>pasteSelection(selectionData())),button('Delete',remove));
   } else if(e) {
     box.append(
       field('Relationship','relationship',e.type,value=>e.type=value,'select',Object.fromEntries(Object.entries(relationships).map(([key,[title]])=>[key,title]))),
@@ -166,6 +181,8 @@ function inspector() {
       e.bends?.reverse();
     })),button('Delete',remove));
 
+  } else if(selection.size>1) {
+    box.append(button('Duplicate',()=>pasteSelection(selectionData())),button('Delete',remove));
   } else {
     const msg=document.createElement('p');
     msg.textContent='Select a shape or connector on the canvas to edit its properties.';
@@ -176,6 +193,10 @@ function updateControls() {
   $('emptyCanvas').hidden=model.nodes.length!==0;
   $('undo').disabled=!past.length;
   $('redo').disabled=!future.length;
+  $('group').disabled=selection.size<2||groups().some(group=>group.length===selection.size&&group.every(member=>selection.has(member)));
+  $('ungroup').disabled=!groups().some(group=>group.some(member=>selection.has(member)));
+  $('copy').disabled=!selection.size;
+  $('paste').disabled=!copied;
   $('count').textContent=model.nodes.length+' shapes · '+model.edges.length+' connectors';
   $('hint').textContent=tool==='connect'?(pending?'Select the destination':'Select the starting shape'):tool==='pan'?'Drag to move the canvas':'';
 }
@@ -203,7 +224,7 @@ function add(type,at) {
   n.x=Math.round(location.x-n.w/2);
   n.y=Math.round(location.y-n.h/2);
   if(!at) while(model.nodes.some(other=>other.x===n.x&&other.y===n.y)) {n.x+=20;n.y+=20;}
-  change(()=>{model.nodes.push(n);selected=n.id;tool='select';pending=null;});
+  change(()=>{model.nodes.push(n);select([n.id]);tool='select';pending=null;});
 }
 function library() {
   const query=$('search').value.trim().toLowerCase();
@@ -224,19 +245,61 @@ function library() {
   if(!entries.length) $('shapes').textContent='No matching shapes.';
 }
 function remove() {
-  if(!selected) return;
+  if(!selected&&!selection.size) return;
   change(()=>{
-    model.nodes=model.nodes.filter(n=>n.id!==selected);
-    model.edges=model.edges.filter(e=>e.id!==selected&&e.from!==selected&&e.to!==selected);
-    selected=null;
+    model.nodes=model.nodes.filter(n=>!selection.has(n.id));
+    model.edges=model.edges.filter(e=>e.id!==selected&&!selection.has(e.from)&&!selection.has(e.to));
+    if(model.groups) model.groups=groups().filter(group=>!group.some(member=>selection.has(member)));
+    select();
   });
 }
-function duplicate(n) {
+function groupSelection() {
+  if($('group').disabled) return;
+  change(()=>model.groups=[...groups().filter(group=>!group.some(member=>selection.has(member))),[...selection]]);
+}
+function ungroupSelection() {
+  if($('ungroup').disabled) return;
+  change(()=>model.groups=groups().filter(group=>!group.some(member=>selection.has(member))));
+}
+function selectionData() {
+  return JSON.parse(JSON.stringify({
+    nodes:model.nodes.filter(n=>selection.has(n.id)),
+    edges:internalEdges(),
+    groups:groups().filter(group=>group.every(member=>selection.has(member)))
+  }));
+}
+function copySelection() {
+  if(!selection.size) return;
+  copied=selectionData();
+  updateControls();
+}
+function pasteSelection(data) {
+  if(!data) return;
   change(()=>{
-    const clone={...n,id:id(),x:n.x+25,y:n.y+25};
-    model.nodes.push(clone);
-    selected=clone.id;
+    const ids=new Map(data.nodes.map(n=>[n.id,id()]));
+    let offset=25;
+    while(data.nodes.some(n=>model.nodes.some(other=>other.x===n.x+offset&&other.y===n.y+offset))) offset+=25;
+    model.nodes.push(...data.nodes.map(n=>({...n,id:ids.get(n.id),x:n.x+offset,y:n.y+offset})));
+    model.edges.push(...data.edges.map(e=>{
+      const edge={...e,id:id(),from:ids.get(e.from),to:ids.get(e.to)};
+      if(e.bends) edge.bends=e.bends.map(p=>({x:p.x+offset,y:p.y+offset}));
+      return edge;
+    }));
+    if(data.groups.length) model.groups=[...groups(),...data.groups.map(group=>group.map(member=>ids.get(member)))];
+    select([...ids.values()]);
+    tool='select';
+    pending=null;
   });
+}
+function moveTargets() {
+  return {
+    nodes:model.nodes.filter(n=>selection.has(n.id)).map(n=>({n,x:n.x,y:n.y})),
+    edges:internalEdges().filter(e=>e.bends?.length).map(e=>({e,bends:e.bends}))
+  };
+}
+function moveSelection({nodes,edges},dx,dy) {
+  for(const {n,x,y} of nodes) {n.x=x+dx;n.y=y+dy;}
+  for(const {e,bends} of edges) e.bends=bends.map(p=>({x:p.x+dx,y:p.y+dy}));
 }
 canvas.addEventListener('dragover',event=>{if(event.dataTransfer.types.includes('application/x-notation-shape')) event.preventDefault();});
 canvas.addEventListener('drop',event=>{
@@ -261,7 +324,7 @@ canvas.addEventListener('pointerdown',event=>{
       const sequence=origin.type==='lifeline'&&n.type==='lifeline';
       const edge=makeEdge(origin.id,n.id,sequence?'message':'directed','',pending.fraction,sequence&&origin.id!==n.id?pending.fraction:fraction);
       model.edges.push(edge);
-      selected=edge.id;
+      select([],edge.id);
       pending=null;
     });
     return;
@@ -272,8 +335,22 @@ canvas.addEventListener('pointerdown',event=>{
     const inserting=event.target.dataset.connectorHandle==='insert';
     drag={mode:'bend',p,edge,bends:[...bends],index,inserting,point:(inserting?inserts:bends)[index],before:JSON.stringify(model)};
   } else {
-    selected=event.target.dataset.resize||nodeId||edgeId||null;
-    if(n) drag={mode:event.target.dataset.resize?'resize':'move',p,n,x:n.x,y:n.y,w:n.w,h:n.h,before:JSON.stringify(model)};
+    if(event.shiftKey&&n) {
+      const next=new Set(selection);
+      for(const member of unit(n.id)) {
+        if(selection.has(n.id)) next.delete(member);
+        else next.add(member);
+      }
+      select([...next]);
+      render();
+      return;
+    }
+    if(n) {
+      if(!selection.has(n.id)) select(unit(n.id));
+      drag=event.target.dataset.resize
+        ? {mode:'resize',p,n,w:n.w,h:n.h,before:JSON.stringify(model)}
+        : {mode:'move',p,targets:moveTargets(),before:JSON.stringify(model)};
+    } else select([],edgeId);
     render();
   }
   if(drag) canvas.setPointerCapture(event.pointerId);
@@ -290,7 +367,7 @@ canvas.addEventListener('pointermove',event=>{
     drag.edge.bends=bends;
     drag.edgeChanged=true;
   }
-  else if(drag.mode==='move') {drag.n.x=Math.round(drag.x+dx/view.z);drag.n.y=Math.round(drag.y+dy/view.z);}
+  else if(drag.mode==='move') moveSelection(drag.targets,Math.round(dx/view.z),Math.round(dy/view.z));
   else {drag.n.w=Math.max(10,Math.round(drag.w+dx/view.z));drag.n.h=Math.max(10,Math.round(drag.h+dy/view.z));}
   if(drag.before) save();
   paint();
@@ -349,7 +426,7 @@ function fit() {
   paint();
 }
 function chooseDiagram(data) {
-  change(()=>{model=data;selected=pending=null;tool='select';});
+  change(()=>{model=data;select();pending=null;tool='select';});
   save();
   fit();
 }
@@ -373,6 +450,10 @@ $('new').onclick=()=>picker('New diagram', [['Blank diagram',()=>chooseDiagram({
 $('templates').onclick=()=>picker('UML templates',Object.keys(templates).map(name=>[name,()=>chooseDiagram(example(name))]),'Start with an editable example. You can undo this to recover your current diagram.');
 $('undo').onclick=()=>history(past,future);
 $('redo').onclick=()=>history(future,past);
+$('group').onclick=groupSelection;
+$('ungroup').onclick=ungroupSelection;
+$('copy').onclick=copySelection;
+$('paste').onclick=()=>pasteSelection(copied);
 $('less').onclick=()=>zoom(1/1.2);
 $('more').onclick=()=>zoom(1.2);
 $('fit').onclick=fit;
@@ -383,7 +464,6 @@ $('search').oninput=library;
 document.addEventListener('keydown',event=>{
   if(event.target.closest('input,textarea,select,dialog,[contenteditable]')||$('dialog').open) return;
   const key=event.key.toLowerCase();
-  const n=model.nodes.find(n=>n.id===selected);
   const shortcut=event.ctrlKey||event.metaKey;
   if(shortcut&&key==='z') {
     event.preventDefault();
@@ -392,23 +472,26 @@ document.addEventListener('keydown',event=>{
   } else if(shortcut&&key==='y') {
     event.preventDefault();
     history(future,past);
-  } else if(shortcut&&key==='c'&&n) {
-    copied={...n};
+  } else if(shortcut&&key==='a') {
+    event.preventDefault();
+    select(model.nodes.map(n=>n.id));
+    chooseTool('select');
+  } else if(shortcut&&key==='c'&&selection.size) {
+    event.preventDefault();
+    copySelection();
   } else if(shortcut&&key==='v'&&copied) {
     event.preventDefault();
-    duplicate(copied);
+    pasteSelection(copied);
   } else if(!shortcut) {
     if(key==='delete'||key==='backspace') {
-      if(selected) {event.preventDefault();remove();}
-    } else if(key==='escape') {pending=selected=null;render();}
+      if(selected||selection.size) {event.preventDefault();remove();}
+    } else if(key==='escape') {pending=null;select();render();}
     else if(['v','h','c'].includes(key)) chooseTool({v:'select',h:'pan',c:'connect'}[key]);
-    else if(n&&key.startsWith('arrow')) {
+    else if(selection.size&&key.startsWith('arrow')) {
       event.preventDefault();
       const step=event.shiftKey?10:1;
-      change(()=>{
-        n.x+=step*((key==='arrowright')-(key==='arrowleft'));
-        n.y+=step*((key==='arrowdown')-(key==='arrowup'));
-      });
+      change(()=>moveSelection(moveTargets(),step*((key==='arrowright')-(key==='arrowleft')),
+        step*((key==='arrowdown')-(key==='arrowup'))));
     }
   }
 });
