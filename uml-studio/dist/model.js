@@ -68,6 +68,17 @@ const DiagramModel = (() => {
         ![edge.start,edge.end].every(v=>v==null || (Number.isFinite(v)&&v>=0&&v<=1))) throw Error('Invalid connector in diagram');
       ids.add(edge.id);
     }
+    if (data.groups !== undefined) {
+      if (!Array.isArray(data.groups)) throw Error('Invalid diagram groups');
+      const grouped = new Set();
+      for (const group of data.groups) {
+        if (!Array.isArray(group) || group.length < 2) throw Error('Invalid diagram group');
+        for (const member of group) {
+          if (!nodeIds.has(member) || grouped.has(member)) throw Error('Invalid group member');
+          grouped.add(member);
+        }
+      }
+    }
     return data;
   }
 
