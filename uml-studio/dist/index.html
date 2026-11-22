@@ -1,0 +1,72 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Draw UML diagrams in your browser. Explore templates, customize connectors, and export your work with Notation Studio.">
+  <title>Notation Studio — Visual UML Editor</title>
+  <link rel="stylesheet" href="landing.css">
+  <script src="model.js" defer></script>
+  <script src="svg.js" defer></script>
+  <script src="shapes.js" defer></script>
+  <script src="connectors.js" defer></script>
+  <script src="draft.js" defer></script>
+  <script src="landing.js" defer></script>
+</head>
+<body>
+  <header class="site-header wrap">
+    <a class="brand" href="index.html"><span class="logo" aria-hidden="true">◈</span> Notation Studio</a>
+    <nav aria-label="Main navigation">
+      <a href="#examples">Examples</a>
+      <a href="#workflow">How it works</a>
+    </nav>
+    <a class="button button-small" href="editor.html">Open editor</a>
+  </header>
+  <main>
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <span class="eyebrow">VISUAL UML EDITOR</span>
+        <h1>Draw how your<br class="desktop-break"> system works<span>.</span></h1>
+        <p>Map your software with a drag-and-drop canvas, editable UML templates, and connectors you can route your way.</p>
+        <div class="hero-actions">
+          <a class="button" href="editor.html">Open editor</a>
+          <a class="button button-secondary" href="#examples">Explore examples</a>
+        </div>
+        <p class="hero-note">Autosaves in your browser. No account required.</p>
+      </div>
+      <div class="showcase" id="examples">
+        <div class="showcase-bar">
+          <div class="showcase-title"><span class="sample-mark" aria-hidden="true">◈</span><span id="sample-title">Account model</span></div>
+          <span class="preview-tag">Example diagram</span>
+        </div>
+        <div class="sample-canvas">
+          <svg id="sample" role="img" aria-labelledby="sample-title" viewBox="30 45 620 480"></svg>
+        </div>
+        <div class="sample-options" role="group" aria-label="Choose a UML example">
+          <button type="button" data-example="Class" aria-pressed="true">Class</button>
+          <button type="button" data-example="Sequence" aria-pressed="false">Sequence</button>
+          <button type="button" data-example="Activity" aria-pressed="false">Activity</button>
+          <button type="button" data-example="Use case" aria-pressed="false">Use case</button>
+        </div>
+      </div>
+    </section>
+    <section class="workflow wrap" id="workflow" aria-labelledby="workflow-title">
+      <div class="section-heading">
+        <h2 id="workflow-title">From first sketch to finished diagram</h2>
+        <p>Start with a template, build the relationships, and take the finished diagram with you.</p>
+      </div>
+      <div class="features">
+        <article><div class="feature-icon" aria-hidden="true">▤</div><h3>Start with a template</h3><p>Choose from 14 editable UML examples, including class, sequence, activity, and deployment diagrams.</p></article>
+        <article><div class="feature-icon" aria-hidden="true">⌁</div><h3>Shape the details</h3><p>Add multiline labels and customize colors. Use straight, elbow, or curved connectors with draggable bends.</p></article>
+        <article><div class="feature-icon" aria-hidden="true">▣</div><h3>Save and share</h3><p>Resume your browser draft or save editable JSON. Export SVG or PNG when your diagram is ready to share.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="index.html"><span class="logo" aria-hidden="true">◈</span> Notation Studio</a>
+      <a href="editor.html">Open editor</a>
+    </div>
+  </footer>
+</body>
+</html>
