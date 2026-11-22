@@ -59,7 +59,7 @@ const FileActions = (() => {
         const contents=(await file.text()).replace(/^\uFEFF/,'');
         diagram=validate(JSON.parse(contents));
       } catch {
-        alert('Choose an editable JSON file saved from Notation Studio.');
+        alert('Choose an editable JSON file saved from DrawDiagrams.');
         return;
       }
       openDiagram(diagram);
