@@ -25,7 +25,7 @@
         <input id="title" aria-label="Diagram title" maxlength="100">
     </div>
     <span id="saved" role="status"></span>
-    <button id="import" type="button" title="Open an editable diagram JSON file">Open file</button>
+    <button id="import" type="button" title="Open an editable DrawDiagrams PNG or JSON file">Open file</button>
     <details id="exportMenu">
     <summary>Export</summary>
     <div class="menu">
@@ -34,7 +34,7 @@
         <button id="jsonExport">Save editable JSON</button>
     </div>
     </details>
-    <input type="file" id="file" accept=".json,application/json" hidden>
+    <input type="file" id="file" accept=".json,.png,application/json,image/png" hidden>
 </header>
 <main>
     <aside class="library">
@@ -56,7 +56,12 @@
             <button data-tool="pan" title="Pan (H)" aria-label="Pan"><b aria-hidden="true">✥ </b><span>Pan</span></button>
             <button data-tool="connect" title="Connect (C)" aria-label="Connect"><b aria-hidden="true">⤴ </b><span>Connect</span></button><i></i>
             <button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
-            <button id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button><span id="hint"></span>
+            <button id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+            <button id="group" type="button">Group</button>
+            <button id="ungroup" type="button">Ungroup</button>
+            <button id="copy" type="button">Copy</button>
+            <button id="paste" type="button">Paste</button>
+            <span id="hint"></span>
         </nav>
         <div id="stage">
             <svg id="canvas" aria-label="Diagram canvas"><g id="scene"></g></svg>
@@ -83,6 +88,9 @@
             <div>Select <kbd>V</kbd></div>
             <div>Pan <kbd>H</kbd></div>
             <div>Connect <kbd>C</kbd></div>
+            <div>Add or remove from selection <kbd>Shift + click</kbd></div>
+            <div>Select all shapes <kbd>Ctrl+A / ⌘A</kbd></div>
+            <div>Copy and paste <kbd>Ctrl/⌘ + C / V</kbd></div>
             <div>Delete selection <kbd>Del</kbd></div>
         </div>
     </aside>
