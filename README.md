@@ -27,7 +27,9 @@ New diagrams use black outlines, labels, and connectors with white shape fills. 
 
 - **Autosave** keeps one active draft in the current browser profile. Return to the same site address to restore it. Once the deployed editor has cached successfully, it can also reopen offline.
 - **Export → Save editable JSON** downloads a file you can reopen with **Open file**. Save a copy before switching diagrams if you want to keep both.
-- **Export → Download SVG** or **Download PNG** creates an image for sharing or embedding.
+- **Export → Download PNG** creates an image that also contains the editable diagram. Use **Open file** to reopen the original download and continue editing. Older PNG exports contain only the image.
+- **Export → Download SVG** creates an image for sharing or embedding.
+- Shift-click shapes to select several, or press Ctrl+A (Cmd+A on Mac) to select the whole diagram. Use **Group** to move the shapes together and **Ungroup** to edit them individually. **Copy** and **Paste** include the connectors between the selected shapes.
 
 Drafts stay on the device. Keep editable JSON backups before clearing browser data or moving your work to another device.
 
@@ -47,5 +49,5 @@ Use HTTPS for offline reopening on the deployed site. The browser must first loa
 | `svg.js` | Shared SVG and label helpers |
 | `shapes.js`, `connectors.js` | Diagram rendering and connector geometry |
 | `app.js` | Editor interactions, Inspector, and undo/redo |
-| `files.js` | Editable JSON import and image and JSON export |
+| `files.js` | Editable PNG and JSON import and export, and SVG export |
 | `draft.js`, `sw.js` | Browser draft storage and offline caching |
