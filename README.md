@@ -4,7 +4,7 @@ DrawDiagrams is a browser-based UML editor. Start with a blank canvas or one of 
 
 ## Run locally
 
-Open [uml-studio/dist/index.html](uml-studio/dist/index.html) in a modern browser and choose **Open editor**. The editor uses plain HTML, CSS, and JavaScript and has no dependencies or build step.
+Open [uml-studio/dist/index.html](uml-studio/dist/index.html) in a modern browser and choose **Open editor**. The browser runs the prebuilt files in `uml-studio/dist`. To change the TypeScript source in `uml-studio/src`, run `npm ci` once, then run `npm run build`. Run `npm run check` to type-check without rebuilding.
 
 To test the same setup used for web hosting, serve the folder with a local HTTP server. For example, if Python is installed, run this from the repository root and open http://localhost:8000.
 
@@ -14,10 +14,12 @@ python -m http.server 8000 --bind localhost --directory uml-studio/dist
 
 ## Draw a diagram
 
-1. Choose **Templates** or **New diagram** in the shape library.
-2. Click a shape to add it, or drag it onto the canvas. Select it to edit its properties. Press **Enter** in the **Label** field to add a line.
-3. Choose **Connect** and click the source and destination shapes. Select the connector to change its relationship or choose **Direct**, **Elbow**, or **Curved** routing.
+1. Choose **Templates** or **New diagram** in the shape library. Use the UML diagram type selector to find shapes and connector types for that diagram. **All shapes** shows the full library.
+2. Click a shape to add it, or drag it onto the canvas. Select it to edit its properties. Press **Enter** in the **Label** field to add a line. Set **Label font size (px)** in the properties panel for a shape or connector.
+3. Choose **Connect** or pick a connector type from the library, then click the source and destination shapes. Select the connector to change its relationship or choose **Direct**, **Elbow**, or **Curved** routing.
 4. On a selected connector, drag a hollow handle to add a bend or a solid handle to move one. Right-click a solid handle to remove an individual bend, or choose **Reset bends**.
+
+To rotate a shape, drag the round handle above it or set **Rotation (°)** in the inspector. Hold Shift while dragging to snap to 15° increments. For several selected shapes, use the inspector’s 90° rotation buttons. Connectors stay attached and any bends between selected shapes rotate with the selection.
 
 New diagrams use black outlines, labels, and connectors with white shape fills. Select a shape to change **Fill**, **Line**, or **Text color** where applicable. Select a connector to change **Connector color**. Color values already saved on diagram objects are retained.
 
@@ -29,7 +31,7 @@ New diagrams use black outlines, labels, and connectors with white shape fills. 
 - **Export → Save editable JSON** downloads a file you can reopen with **Open file**. Save a copy before switching diagrams if you want to keep both.
 - **Export → Download PNG** creates an image that also contains the editable diagram. Use **Open file** to reopen the original download and continue editing. Older PNG exports contain only the image.
 - **Export → Download SVG** creates an image for sharing or embedding.
-- Shift-click shapes to select several, or press Ctrl+A (Cmd+A on Mac) to select the whole diagram. Use **Group** to move the shapes together and **Ungroup** to edit them individually. **Copy** and **Paste** include the connectors between the selected shapes.
+- In **Select** mode, drag from an empty part of the canvas to draw a box around the shapes you want. Hold Shift while dragging to add to the selection, or Shift-click shapes to select them one at a time. Ctrl+A (Cmd+A on Mac) selects the whole diagram. Use **Group** to move the shapes together and **Ungroup** to edit them individually. **Copy** and **Paste** preserve groups and include connectors whose endpoints are both selected.
 
 Drafts stay on the device. Keep editable JSON backups before clearing browser data or moving your work to another device.
 
