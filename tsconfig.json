@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "rootDir": "uml-studio/src",
+    "outDir": "uml-studio/dist",
+    "module": "none",
+    "noEmitOnError": true,
+    "skipLibCheck": true,
+    "strict": true
+  },
+  "include": [
+    "uml-studio/src/**/*.ts"
+  ]
+}
