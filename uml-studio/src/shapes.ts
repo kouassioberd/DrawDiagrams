@@ -133,8 +133,16 @@ const ShapeRenderer = (() => {
         text(label,9,21+largerFont,w*(type==='lane'?.9:.57),{size,weight:650,rows:lines.length});
         text(body,9,divider+19,w-18,{size:12,rows:Math.max(0,Math.floor((h-divider-1)/17))});
       } else {
-        if(stamp) centered(stamp,body?16:33,w-25,{size:11});
-        centeredLabel(body?29+largerFont:stamp?56+largerFont:h/2+5+(largerFont-lineExtra)/2,w-28);
+        const iconSize=Math.min(22,w/4,h/2);
+        if(type==='component') {
+          const x=w-iconSize*1.15,y=iconSize*.25;
+          rect(x+iconSize*.25,y,iconSize*.75,iconSize*.8,0);
+          rect(x,y+iconSize*.14,iconSize*.45,iconSize*.18,0);
+          rect(x,y+iconSize*.48,iconSize*.45,iconSize*.18,0);
+        }
+        if(stamp) centered(stamp,body?16:33,type==='component'?w-2*(iconSize+4):w-25,{size:11});
+        centeredLabel(body?29+largerFont:stamp?56+largerFont:h/2+5+(largerFont-lineExtra)/2,
+          type==='component'&&body?w-2*(iconSize+4):w-28);
         if(body) text(body,10,50+extra,w-20,{size:12,rows:Math.max(0,Math.floor((h-extra-32)/17))});
       }
     }

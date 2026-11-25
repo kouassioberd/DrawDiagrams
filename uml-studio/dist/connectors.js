@@ -4,15 +4,40 @@ const ConnectorRenderer = (() => {
     const { relationships, palette, shapeBases } = DiagramModel;
     const { svg, labelLines, labelFontSize, nodeLabelExtra, rotatePoint, nodeCenter } = SvgElements;
     const center = nodeCenter;
+    const ellipses = ['usecase', 'ellipse', 'history', 'initial', 'final', 'flowFinal', 'deepHistory', 'provided'];
+    const clamp = (value) => Math.max(0, Math.min(1, value));
+    function attachment(n, point) {
+        const local = rotatePoint(point, center(n), -(n.rotation ?? 0));
+        const x = clamp((local.x - n.x) / n.w), y = clamp((local.y - n.y) / n.h);
+        if (n.type === 'lifeline')
+            return { x: .5, y };
+        const type = shapeBases[n.type] ?? n.type;
+        if (ellipses.includes(type) || type === 'decision') {
+            const outline = rotatePoint(anchor(n, point, null), center(n), -(n.rotation ?? 0));
+            return { x: clamp((outline.x - n.x) / n.w), y: clamp((outline.y - n.y) / n.h) };
+        }
+        const distances = [x * n.w, (1 - x) * n.w, y * n.h, (1 - y) * n.h];
+        switch (distances.indexOf(Math.min(...distances))) {
+            case 0: return { x: 0, y };
+            case 1: return { x: 1, y };
+            case 2: return { x, y: 0 };
+            default: return { x, y: 1 };
+        }
+    }
+    function attachedPoint(n, point) {
+        if (n.type === 'lifeline')
+            return anchor(n, center(n), point.y);
+        return rotatePoint({ x: n.x + point.x * n.w, y: n.y + point.y * n.h }, center(n), n.rotation);
+    }
     function anchor(n, target, fraction) {
         const c = center(n), type = shapeBases[n.type] ?? n.type;
         if (n.type === 'lifeline')
             return rotatePoint({ x: c.x, y: n.y + Math.max(34 + nodeLabelExtra(n), n.h * (fraction ?? .48)) }, c, n.rotation);
         const local = rotatePoint(target, c, -(n.rotation ?? 0));
-        const dx = local.x - c.x, dy = local.y - c.y;
+        const dy = local.y - c.y, dx = local.x - c.x || (dy === 0 ? n.w / 2 : 0);
         let scale = 1 / Math.max(Math.abs(dx) / (n.w / 2), Math.abs(dy) / (n.h / 2), .001);
-        if ((['usecase', 'ellipse', 'history', 'initial', 'final', 'flowFinal', 'deepHistory', 'provided'].includes(type)))
-            scale = 1 / (Math.hypot(dx / (n.w / 2), dy / (n.h / 2)) || 1);
+        if (ellipses.includes(type))
+            scale = (type === 'provided' ? .66 : 1) / (Math.hypot(dx / (n.w / 2), dy / (n.h / 2)) || 1);
         if (type === 'decision')
             scale = 1 / (Math.abs(dx) / (n.w / 2) + Math.abs(dy) / (n.h / 2) || 1);
         return rotatePoint({ x: c.x + dx * scale, y: c.y + dy * scale }, c, n.rotation);
@@ -37,7 +62,11 @@ const ConnectorRenderer = (() => {
             p = rotatePoint(p, from, a.rotation);
             q = rotatePoint(q, from, a.rotation);
         }
-        if (self && distance(p, q) < 20)
+        if (e.fromAnchor)
+            p = attachedPoint(a, e.fromAnchor);
+        if (e.toAnchor)
+            q = attachedPoint(b, e.toAnchor);
+        if (self && distance(p, q) < 20 && !e.toAnchor)
             q = rotatePoint({ x: p.x, y: p.y + 25 }, p, a.rotation);
         if (self && !bends.length) {
             const outward = rotatePoint({ x: 43, y: 0 }, { x: 0, y: 0 }, a.rotation);
@@ -70,7 +99,7 @@ const ConnectorRenderer = (() => {
             else
                 d += ' L ' + position(point);
         }
-        return { d, bends, inserts, p, q, first: pathPoints[1] ?? q, last: pathPoints.at(-2) ?? p };
+        return { d, bends, inserts, p, q, pathPoints, first: pathPoints[1] ?? q, last: pathPoints.at(-2) ?? p };
     }
     function drawEdge(e, a, b) {
         const { d, inserts, p, q, first, last } = connectorGeometry(e, a, b);
@@ -99,5 +128,5 @@ const ConnectorRenderer = (() => {
         }
         return g;
     }
-    return { connectorGeometry, drawEdge };
+    return { attachment, attachedPoint, midpoint, connectorGeometry, drawEdge };
 })();

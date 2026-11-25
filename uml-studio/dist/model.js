@@ -165,6 +165,7 @@ const DiagramModel = (() => {
                 (edge.color !== undefined && !isColor(edge.color)) ||
                 (edge.route !== undefined && !Object.hasOwn(connectorRoutes, edge.route)) ||
                 (edge.bends !== undefined && (!Array.isArray(edge.bends) || !edge.bends.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)))) ||
+                ![edge.fromAnchor, edge.toAnchor].every(p => p === undefined || p && [p.x, p.y].every(v => Number.isFinite(v) && v >= 0 && v <= 1)) ||
                 ![edge.start, edge.end].every(v => v == null || (Number.isFinite(v) && v >= 0 && v <= 1)))
                 throw Error('Invalid connector in diagram');
             ids.add(edge.id);

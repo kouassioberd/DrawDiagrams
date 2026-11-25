@@ -23,12 +23,12 @@ function $<K extends string>(id:K): K extends keyof EditorElements ? EditorEleme
 const { catalog, labels, relationships, connectorRoutes, templates, palette, shapeBases, diagramRelationships, relationshipLabels, id, makeNode, makeEdge, example } = DiagramModel;
 const { svg, labelFontSize, nodeLabelExtra, rotatePoint, nodeCenter, rotationTransform } = SvgElements;
 const { drawNode } = ShapeRenderer;
-const { connectorGeometry, drawEdge } = ConnectorRenderer;
+const { attachment, attachedPoint, midpoint, connectorGeometry, drawEdge } = ConnectorRenderer;
 const canvas = $('canvas');
 const scene = $('scene');
 const draft = DiagramDraft.create($('saved'));
 let model = draft.restore() ?? example('Class');
-let selected:string|null=null, pending:{id:string,fraction:number}|null=null;
+let selected:string|null=null, pending:{id:string,anchor:Point}|null=null;
 let drag:Drag|null=null, tool='select';
 let selection = new Set<string>();
 let view = {x:0,y:0,z:1};
@@ -111,16 +111,25 @@ function paint() {
     if(tool==='select'&&!drag) {
       const edge=model.edges.find(e=>e.id===selected);
       if(!edge) return;
-      const {bends,inserts}=edgeGeometry(edge);
-      for(const [points,kind] of [[inserts,'insert'],[bends,'bend']] as const) {
+      const {bends,inserts,pathPoints,p,q}=edgeGeometry(edge);
+      const segments=pathPoints.slice(1).map((point,index)=>midpoint(pathPoints[index],point));
+      for(const [points,kind] of [[edge.route==='elbow'?segments:inserts,edge.route==='elbow'?'segment':'insert'],
+        [edge.route==='elbow'?[]:bends,'bend'],[[p,q],'endpoint']] as const) {
         points.forEach((point,index)=>{
-          const handle=svg('circle',{cx:point.x,cy:point.y,r:(kind==='bend'?5:4)/view.z,fill:kind==='bend'?'#6338d1':'#fff',stroke:'#6338d1','stroke-width':1.5,'vector-effect':'non-scaling-stroke','data-connector-handle':kind,'data-index':index,cursor:'move'});
-          handle.append(svg('title',{},kind==='bend'?'Drag to move bend. Right-click to remove.':'Drag to add a bend.'));
+          const cursor=kind==='segment'?(pathPoints[index].y===pathPoints[index+1].y?'ns-resize':'ew-resize'):'move';
+          const handle=svg('circle',{cx:point.x,cy:point.y,r:(kind==='insert'?4:5)/view.z,fill:kind==='bend'||kind==='endpoint'?'#6338d1':'#fff',stroke:'#6338d1','stroke-width':1.5,'vector-effect':'non-scaling-stroke','data-connector-handle':kind,'data-index':index,cursor});
+          handle.append(svg('title',{},{
+            bend:'Drag to move bend. Right-click to remove.',insert:'Drag to add a bend.',
+            segment:'Drag to move this segment.',endpoint:'Drag to attach this end to a shape.'
+          }[kind]));
           scene.append(handle);
         });
       }
     }
   }
+  const pendingNode=model.nodes.find(n=>n.id===pending?.id);
+  const marker=drag?.mode==='endpoint'?drag.point:pending&&pendingNode?attachedPoint(pendingNode,pending.anchor):null;
+  if(marker) scene.append(svg('circle',{cx:marker.x,cy:marker.y,r:5/view.z,fill:'#6338d1','pointer-events':'none'}));
   if(drag?.mode==='marquee'&&drag.bounds) {
     const {x,y,width,height}=drag.bounds;
     scene.append(svg('rect',{x,y,width,height,fill:'#6338d115',stroke:'#6338d1','stroke-dasharray':'5 3','vector-effect':'non-scaling-stroke','pointer-events':'none'}));
@@ -224,10 +233,13 @@ function inspector() {
       fontSizeField(e,value=>e.labelFontSize=value)
     );
     const guide=document.createElement('p');
-    guide.textContent='Drag a hollow handle to add a bend. Drag a solid handle to move it, or right-click it to remove it.';
+    guide.textContent=e.route==='elbow'
+      ?'Drag a hollow handle to move its segment. Drag an endpoint to change its attachment.'
+      :'Drag a hollow handle to add a bend. Right-click a bend to remove it. Drag an endpoint to change its attachment.';
     box.append(guide,button('Reset bends',()=>change(()=>delete e.bends)),button('Reverse',()=>change(()=>{
       [e.from,e.to]=[e.to,e.from];
       [e.start,e.end]=[e.end,e.start];
+      [e.fromAnchor,e.toAnchor]=[e.toAnchor,e.fromAnchor];
       e.bends?.reverse();
     })),button('Delete',remove));
 
@@ -395,16 +407,19 @@ canvas.addEventListener('pointerdown',event=>{
     drag={mode:'pan',p,x:view.x,y:view.y};
   } else if(tool==='connect') {
     if(!n) {pending=null;render();return;}
-    const fraction=Math.min(1,Math.max(0,(rotatePoint(w,nodeCenter(n),-(n.rotation??0)).y-n.y)/n.h));
-    if(!pending) {pending={id:n.id,fraction};render();return;}
-    const {id:originId,fraction:start}=pending;
+    const anchor=attachment(n,w);
+    if(!pending) {pending={id:n.id,anchor};render();return;}
+    const {id:originId,anchor:start}=pending;
     const origin=model.nodes.find(n=>n.id===originId);
     if(!origin) return;
     change(()=>{
       const sequence=origin.type==='lifeline'&&n.type==='lifeline';
       const type=$('newRelationship').value||(sequence?'message':'directed');
-      const edge=makeEdge(origin.id,n.id,type,relationshipLabels[type]??'',start,sequence&&origin.id!==n.id?start:fraction);
+      const edge=makeEdge(origin.id,n.id,type,relationshipLabels[type]??'');
+      edge.fromAnchor=start;
+      edge.toAnchor=sequence&&origin.id!==n.id?start:anchor;
       model.edges.push(edge);
+      tool='select';
       select([],edge.id);
       pending=null;
     });
@@ -418,10 +433,15 @@ canvas.addEventListener('pointerdown',event=>{
   } else if(target.dataset.connectorHandle) {
     const edge=model.edges.find(e=>e.id===selected);
     if(!edge) return;
-    const {bends,inserts}=edgeGeometry(edge);
+    const {bends,inserts,pathPoints}=edgeGeometry(edge);
     const index=Number(target.dataset.index);
-    const inserting=target.dataset.connectorHandle==='insert';
-    drag={mode:'bend',p,edge,bends:[...bends],index,inserting,point:(inserting?inserts:bends)[index],before:JSON.stringify(model)};
+    const kind=target.dataset.connectorHandle, before=JSON.stringify(model);
+    if(kind==='endpoint') drag={mode:'endpoint',p,edge,side:index===0?'from':'to',point:w,before};
+    else if(kind==='segment') drag={mode:'segment',p,edge,points:pathPoints,index,before};
+    else {
+      const inserting=kind==='insert';
+      drag={mode:'bend',p,edge,bends:[...bends],index,inserting,point:(inserting?inserts:bends)[index],before};
+    }
   } else {
     if(event.shiftKey&&n) {
       const next=new Set(selection);
@@ -449,6 +469,10 @@ canvas.addEventListener('pointerdown',event=>{
   }
   if(drag) canvas.setPointerCapture(event.pointerId);
 });
+function endpointTarget(event:PointerEvent) {
+  const id=document.elementFromPoint(event.clientX,event.clientY)?.closest<SVGGElement>('[data-node]')?.dataset.node;
+  return model.nodes.find(n=>n.id===id);
+}
 canvas.addEventListener('pointermove',event=>{
   if(!drag) return;
   const p=localPoint(event);
@@ -471,6 +495,25 @@ canvas.addEventListener('pointermove',event=>{
     const delta=(Math.atan2(point.y-center.y,point.x-center.x)-drag.startAngle)*180/Math.PI;
     const step=event.shiftKey?15:1;
     drag.node.rotation=(Math.round((drag.rotation+delta)/step)*step+720)%360;
+  }
+  else if(drag.mode==='endpoint') {
+    const point=world(p), node=endpointTarget(event);
+    drag.point=node?attachedPoint(node,attachment(node,point)):point;
+  }
+  else if(drag.mode==='segment') {
+    const {edge,points,index}=drag;
+    const axis=points[index].y===points[index+1].y?'y':'x';
+    const delta=(axis==='y'?dy:dx)/view.z;
+    if(Math.abs(delta*view.z)<3&&!drag.moved) return;
+    drag.moved=true;
+    const from=model.nodes.find(n=>n.id===edge.from)!;
+    const to=model.nodes.find(n=>n.id===edge.to)!;
+    edge.fromAnchor??=attachment(from,points[0]);
+    edge.toAnchor??=attachment(to,points.at(-1)!);
+    const shifted=points.map((point,i)=>i===index||i===index+1?{...point,[axis]:point[axis]+delta}:point);
+    if(index===0) shifted.unshift(points[0]);
+    if(index===points.length-2) shifted.push(points.at(-1)!);
+    edge.bends=shifted.slice(1,-1);
   }
   else if(drag.mode==='bend') {
     if(!drag.edgeChanged&&Math.hypot(dx,dy)<3) return;
@@ -495,7 +538,7 @@ canvas.addEventListener('pointermove',event=>{
     n.x=x+shifted.x-growth.x;
     n.y=y+shifted.y-growth.y;
   }
-  if('before' in drag) save();
+  if('before' in drag&&drag.mode!=='endpoint') save();
   paint();
 });
 function endDrag(cancel=false) {
@@ -510,7 +553,16 @@ function endDrag(cancel=false) {
   else if(finished.mode==='move'&&finished.narrowOnClick&&!finished.moved) {select(finished.clickedUnit);render();}
   else if(before) commit(before);
 }
-canvas.addEventListener('pointerup',()=>endDrag());
+canvas.addEventListener('pointerup',event=>{
+  if(drag?.mode==='endpoint'&&Math.hypot(localPoint(event).x-drag.p.x,localPoint(event).y-drag.p.y)>=3) {
+    const node=endpointTarget(event);
+    if(node) {
+      drag.edge[drag.side]=node.id;
+      drag.edge[drag.side==='from'?'fromAnchor':'toAnchor']=attachment(node,world(localPoint(event)));
+    }
+  }
+  endDrag();
+});
 canvas.addEventListener('pointercancel',()=>endDrag(true));
 canvas.addEventListener('contextmenu',event=>{
   const target=event.target as SVGElement;

@@ -4,7 +4,7 @@
 const worker = globalThis;
 const scope = worker.registration.scope;
 const cachePrefix = 'notation-studio-shell:' + scope + ':';
-const cacheName = cachePrefix + '7';
+const cacheName = cachePrefix + '8';
 const editorFiles = [
     'index.html', 'landing.css', 'landing.js', 'editor.html', 'style.css', 'model.js', 'svg.js', 'shapes.js',
     'connectors.js', 'files.js', 'draft.js', 'app.js'

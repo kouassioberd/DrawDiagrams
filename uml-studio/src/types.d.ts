@@ -28,6 +28,8 @@ interface DiagramEdge {
   label: string;
   start?: number | null;
   end?: number | null;
+  fromAnchor?: Point;
+  toAnchor?: Point;
   route?: string;
   color?: string;
   bends?: Point[];
@@ -51,4 +53,6 @@ type Drag = {p:Point} & (
   | {mode:'resize'; n:DiagramNode; x:number; y:number; w:number; h:number; before:string}
   | {mode:'rotate'; node:DiagramNode; center:Point; startAngle:number; rotation:number; before:string; moved?:boolean}
   | {mode:'bend'; edge:DiagramEdge; bends:Point[]; index:number; inserting:boolean; point:Point; before:string; edgeChanged?:boolean}
+  | {mode:'segment'; edge:DiagramEdge; points:Point[]; index:number; before:string; moved?:boolean}
+  | {mode:'endpoint'; edge:DiagramEdge; side:'from'|'to'; point:Point; before:string}
 );
