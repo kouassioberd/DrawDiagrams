@@ -7,7 +7,7 @@ const DiagramModel = (() => {
         actor: 'Actor', usecase: 'Use case', action: 'Action', decision: 'Decision / merge', initial: 'Initial node',
         final: 'Activity final', fork: 'Fork / join', state: 'State', history: 'Shallow history', lane: 'Swimlane',
         lifeline: 'Lifeline', activation: 'Execution specification', frame: 'Interaction frame', occurrence: 'Destruction occurrence',
-        timing: 'State timeline', box: 'Rectangle', ellipse: 'Ellipse', note: 'Comment', text: 'Text',
+        timing: 'State timeline', box: 'Rectangle', ellipse: 'Ellipse', database: 'Database', note: 'Comment', text: 'Text',
         enumeration: 'Enumeration', datatype: 'Data type', primitive: 'Primitive type', signal: 'Signal',
         associationClass: 'Association class', associationNode: 'N-ary association', collaboration: 'Collaboration',
         collaborationUse: 'Collaboration use', provided: 'Provided interface', required: 'Required interface',
@@ -33,9 +33,9 @@ const DiagramModel = (() => {
         Class: 'class interface enumeration datatype primitive signal reception associationClass associationNode',
         Object: 'object associationNode',
         Package: 'package modelPackage profile',
-        Component: 'component interface provided required port part artifact',
+        Component: 'component interface provided required port part artifact database',
         'Composite structure': 'class part port provided required collaboration collaborationUse connectorEnd',
-        Deployment: 'deployment device environment artifact artifactInstance nodeInstance specification component',
+        Deployment: 'deployment device environment artifact artifactInstance nodeInstance specification component database',
         Profile: 'profile package stereotype class enumeration datatype',
         'Use case': 'actor usecase subject extensionPoint',
         Activity: 'activity action initial final flowFinal decision fork lane activityPartition objectNode pin parameter buffer dataStore sendSignal acceptEvent acceptTime interruptible expansion expansionNode expansionInput expansionOutput structured exception',
@@ -44,7 +44,7 @@ const DiagramModel = (() => {
         Communication: 'lifeline object actor frame gate',
         'Interaction overview': 'frame interactionUse fragment initial final decision fork',
         Timing: 'timing valueTimeline timingRuler lifeline invariant duration timeObservation durationObservation timeConstraint',
-        General: 'box ellipse note text constraint'
+        General: 'box ellipse database note text constraint'
     };
     const catalog = Object.fromEntries(Object.entries(diagramShapes).map(([name, types]) => [name, Object.fromEntries(types.split(' ').map(type => [type, labels[type]]))]));
     const shapeBases = {
@@ -122,6 +122,7 @@ const DiagramModel = (() => {
     };
     const sizes = { class: [208, 146], interface: [208, 126], object: [210, 100], actor: [88, 104], usecase: [154, 75], decision: [117, 100], initial: [27, 27], final: [32, 32], fork: [128, 15], lifeline: [155, 325], activation: [16, 108], frame: [225, 159], lane: [240, 325], occurrence: [20, 20], timing: [425, 135], port: [22, 22], text: [157, 52] };
     Object.assign(sizes, {
+        database: [170, 100],
         provided: [34, 34], required: [34, 34], flowFinal: [32, 32], associationNode: [28, 28], choice: [32, 32],
         history: [36, 36], deepHistory: [36, 36], junction: [24, 24], entry: [26, 26], exit: [26, 26],
         terminate: [26, 26], connectionPoint: [26, 26], expansionNode: [56, 16], pin: [18, 18], gate: [18, 18],

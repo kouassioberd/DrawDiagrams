@@ -2,7 +2,7 @@
 const ConnectorRenderer = (() => {
     'use strict';
     const { relationships, palette, shapeBases } = DiagramModel;
-    const { svg, labelLines, labelFontSize, nodeLabelExtra, rotatePoint, nodeCenter } = SvgElements;
+    const { svg, labelLines, labelFontSize, nodeLabelExtra, rotatePoint, nodeCenter, databaseRim } = SvgElements;
     const center = nodeCenter;
     const ellipses = ['usecase', 'ellipse', 'history', 'initial', 'final', 'flowFinal', 'deepHistory', 'provided'];
     const clamp = (value) => Math.max(0, Math.min(1, value));
@@ -12,7 +12,7 @@ const ConnectorRenderer = (() => {
         if (n.type === 'lifeline')
             return { x: .5, y };
         const type = shapeBases[n.type] ?? n.type;
-        if (ellipses.includes(type) || type === 'decision') {
+        if (ellipses.includes(type) || type === 'decision' || type === 'database') {
             const outline = rotatePoint(anchor(n, point, null), center(n), -(n.rotation ?? 0));
             return { x: clamp((outline.x - n.x) / n.w), y: clamp((outline.y - n.y) / n.h) };
         }
@@ -40,6 +40,15 @@ const ConnectorRenderer = (() => {
             scale = (type === 'provided' ? .66 : 1) / (Math.hypot(dx / (n.w / 2), dy / (n.h / 2)) || 1);
         if (type === 'decision')
             scale = 1 / (Math.abs(dx) / (n.w / 2) + Math.abs(dy) / (n.h / 2) || 1);
+        if (type === 'database') {
+            const rim = databaseRim(n), capCenter = n.h / 2 - rim;
+            if (Math.abs(dy) * scale > capCenter) {
+                // Intersect the ray with the elliptical cap above or below the straight sides.
+                const x = dx / (n.w / 2), y = Math.abs(dy) / rim, offset = capCenter / rim;
+                const a = x * x + y * y, projection = y * offset;
+                scale = (projection + Math.sqrt(Math.max(0, projection * projection - a * (offset * offset - 1)))) / a;
+            }
+        }
         return rotatePoint({ x: c.x + dx * scale, y: c.y + dy * scale }, c, n.rotation);
     }
     const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });

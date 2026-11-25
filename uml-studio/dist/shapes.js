@@ -103,6 +103,12 @@ const ShapeRenderer = (() => {
             path('M ' + w / 2 + ' ' + figureHeight * .29 + ' V ' + figureHeight * .58 + ' M ' + w * .22 + ' ' + figureHeight * .4 + ' H ' + w * .78 + ' M ' + w * .27 + ' ' + figureHeight * .75 + ' L ' + w / 2 + ' ' + figureHeight * .58 + ' L ' + w * .73 + ' ' + figureHeight * .75, { fill: 'none' });
             centeredLabel(figureHeight * .94 + largerFont, w);
         }
+        else if (type === 'database') {
+            const rim = SvgElements.databaseRim(n);
+            path(`M 0 ${rim} A ${w / 2} ${rim} 0 0 1 ${w} ${rim} V ${h - rim} A ${w / 2} ${rim} 0 0 1 0 ${h - rim} Z`);
+            path(`M 0 ${rim} A ${w / 2} ${rim} 0 0 0 ${w} ${rim}`, { fill: 'none' });
+            centeredLabel(h / 2 + rim / 2 + 5 + (largerFont - lineExtra) / 2);
+        }
         else if (type === 'usecase' || type === 'ellipse') {
             ellipse(w / 2, h / 2, w / 2, h / 2, kind.startsWith('collaboration') ? { 'stroke-dasharray': '6 4' } : {});
             centeredLabel(h / 2 + 5 + (largerFont - lineExtra) / 2, w * .75);

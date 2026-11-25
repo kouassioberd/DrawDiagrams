@@ -27,8 +27,9 @@ const SvgElements = (() => {
     return {x:center.x+x*cos-y*sin,y:center.y+x*sin+y*cos};
   }
   const nodeCenter = (n:DiagramNode) => ({x:n.x+n.w/2,y:n.y+n.h/2});
+  const databaseRim = (n:DiagramNode) => n.h*.13;
   const rotationTransform = (n:DiagramNode, center=nodeCenter(n)) =>
     n.rotation ? ' rotate('+n.rotation+' '+center.x+' '+center.y+')' : '';
 
-  return { rotatePoint, nodeCenter, rotationTransform, svg, labelLines, labelFontSize, nodeLabelExtra };
+  return { rotatePoint, nodeCenter, rotationTransform, svg, labelLines, labelFontSize, nodeLabelExtra, databaseRim };
 })();
